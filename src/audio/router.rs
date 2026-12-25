@@ -304,7 +304,15 @@ impl ProceduralAudioBackend {
     /// Create a live desktop audio backend; gracefully degrades if no audio device exists.
     #[must_use]
     pub fn new_live_output(fallback_sample_rate_hz: u32) -> Self {
-        let output = AudioOutputHandle::try_open_default();
+        Self::with_output_handle(
+            AudioOutputHandle::try_open_default(),
+            fallback_sample_rate_hz,
+        )
+    }
+
+    /// Build a procedural backend backed by an explicit [`AudioOutputHandle`].
+    #[must_use]
+    pub fn with_output_handle(output: AudioOutputHandle, fallback_sample_rate_hz: u32) -> Self {
         let sample_rate_hz = output
             .device_sample_rate_hz()
             .unwrap_or(fallback_sample_rate_hz);
@@ -316,6 +324,18 @@ impl ProceduralAudioBackend {
             output,
             last_output_played_at: BTreeMap::new(),
         }
+    }
+
+    /// Return whether a live audio output handle is currently active.
+    #[must_use]
+    pub fn has_live_output(&self) -> bool {
+        self.output.is_active()
+    }
+
+    /// Return how many synthesized voices have been pushed to the active output handle.
+    #[must_use]
+    pub fn pushed_voice_count(&self) -> u64 {
+        self.output.pushed_voice_count()
     }
 
     /// Return whether silent headless degradation is active.
@@ -369,5 +389,37 @@ impl AudioBackend<AudioEvent> for ProceduralAudioBackend {
                 pcm_samples,
             });
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{
+        AudioBackend, AudioEvent, AudioMixerState, AudioOutputHandle, ProceduralAudioBackend,
+    };
+    use unbound_engine::audio::DEFAULT_SAMPLE_RATE_HZ;
+
+    #[test]
+    fn procedural_backend_pushes_pcm_to_active_kira_output_handle() {
+        let output = AudioOutputHandle::try_open_mock();
+        assert!(
+            output.is_active(),
+            "mock kira output handle should be active"
+        );
+        let mut backend =
+            ProceduralAudioBackend::with_output_handle(output, DEFAULT_SAMPLE_RATE_HZ);
+        assert!(backend.has_live_output());
+
+        let mixer = AudioMixerState::default();
+        backend.play_events(&[AudioEvent::UiConfirm, AudioEvent::Jump], &mixer);
+
+        assert_eq!(backend.pushed_voice_count(), 2);
+        assert_eq!(backend.rendered_cues().len(), 2);
+        assert!(
+            backend
+                .rendered_cues()
+                .iter()
+                .all(|cue| !cue.pcm_samples.is_empty())
+        );
     }
 }
