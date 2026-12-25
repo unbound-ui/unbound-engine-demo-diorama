@@ -1,0 +1,57 @@
+name: Rust 工作区 CI
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  rust-ci:
+    name: Rust 格式、静态检查与单元测试
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: 检出代码仓库
+        uses: actions/checkout@v7
+
+      - name: 安装 Linux 图形与音频构建依赖
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            pkg-config \
+            libasound2-dev \
+            libxkbcommon-dev \
+            libwayland-dev \
+            libx11-dev \
+            libxi-dev \
+            libxcursor-dev \
+            libxrandr-dev \
+            libvulkan-dev
+
+      - name: 安装 Rust nightly 工具链
+        uses: dtolnay/rust-toolchain@nightly
+        with:
+          components: rustfmt, clippy
+
+      - name: 复用 Rust 编译缓存
+        uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: unbound-engine-demo-diorama-ci-linux
+
+      - name: 检查代码格式
+        run: cargo fmt --all -- --check
+
+      - name: 运行 Clippy 静态检查
+        run: cargo clippy --all-targets -- -D warnings
+
+      - name: 运行全部单元测试
+        run: cargo test --all-targets

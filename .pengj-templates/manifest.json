@@ -1,0 +1,33 @@
+{
+  "tool": "pengj-templates",
+  "version": "0.100.0",
+  "project_name": "unbound-engine-demo-diorama",
+  "layers": [
+    "common",
+    "rust",
+    "gate",
+    "ci",
+    "rust-ci"
+  ],
+  "options": {
+    "channel": "nightly-2026-12-15",
+    "chinese_programming": false,
+    "commit_and_push": false,
+    "edition": "2024",
+    "repo_lang": "zh",
+    "skills": [],
+    "use_lld": true,
+    "use_sccache": false
+  },
+  "generated_at": "2026-12-24T22:00:00Z",
+  "files": {
+    ".cargo/config.toml": "",
+    ".github/workflows/ci.yml": "",
+    ".github/workflows/gate.yml": "",
+    ".gitignore": "",
+    ".pengj-templates/gate.toml": "",
+    ".pengj-templates/test-partitions.toml": "",
+    "Cargo.toml": "",
+    "rust-toolchain.toml": ""
+  }
+}
