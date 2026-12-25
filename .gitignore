@@ -1,0 +1,11 @@
+# 构建产物与本地环境忽略规则
+/target
+/node_modules
+.env
+.env.*
+!.env.example
+*.log
+/.omo/run-continuation
+/.trae
+/.claude/skills
+/.workbuddy

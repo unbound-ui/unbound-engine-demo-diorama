@@ -1,0 +1,44 @@
+[package]
+name = "unbound-engine-demo-diorama"
+version = "0.1.0"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+description = "Playable 3D Diorama puzzle & platformer demo powered by Unbound Engine with KCC physics, NavMesh patrol, and procedural PBR rendering."
+
+[lib]
+name = "diorama_demo"
+path = "src/lib.rs"
+
+[[bin]]
+name = "diorama-demo"
+path = "src/main.rs"
+
+[dependencies]
+unbound-engine = { git = "https://github.com/unbound-ui/unbound-engine.git", rev = "9e85531a7d10391c254d691719adb282334ed5b1" }
+unbound-3d-core = { git = "https://github.com/unbound-ui/unbound-3d.git", rev = "321862a96cca80fec4e7e21073179e0287a95282" }
+unbound-3d-host = { git = "https://github.com/unbound-ui/unbound-3d.git", rev = "321862a96cca80fec4e7e21073179e0287a95282" }
+unbound-3d-ui = { git = "https://github.com/unbound-ui/unbound-3d.git", rev = "321862a96cca80fec4e7e21073179e0287a95282", features = ["host-bridge"] }
+unbound-app = { git = "https://github.com/unbound-ui/unbound-ui.git", rev = "cd9f05c6e2863bc6357e4e5c84a6d048eed24a8b" }
+unbound-i18n = { git = "https://github.com/unbound-ui/unbound-ui.git", rev = "cd9f05c6e2863bc6357e4e5c84a6d048eed24a8b" }
+
+[build-dependencies]
+unbound-i18n-codegen = { git = "https://github.com/unbound-ui/unbound-ui.git", rev = "cd9f05c6e2863bc6357e4e5c84a6d048eed24a8b" }
+
+[lints.cargo]
+unused_dependencies = "allow"
+
+[profile.dev]
+debug = "line-tables-only"
+opt-level = 0
+
+[profile.dev.package."*"]
+opt-level = 2
+debug = 0
+
+[profile.test]
+debug = "line-tables-only"
+opt-level = 0
+
+[profile.test.package."*"]
+opt-level = 2
+debug = 0
