@@ -1,11 +1,20 @@
-# 构建产物与本地环境忽略规则
-/target
+# PENGJ_TEMPLATE_START
+# --- common 层 ---
+
 /node_modules
 .env
 .env.*
 !.env.example
 *.log
+
 /.omo/run-continuation
+
+# --- rust 层 ---
+
+/target
+# PENGJ_TEMPLATE_END
+
+# 项目本地工具目录
 /.trae
 /.claude/skills
 /.workbuddy
