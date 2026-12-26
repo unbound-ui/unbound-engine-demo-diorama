@@ -1,10 +1,7 @@
-//! Keyboard input mapper translating `unbound-app` key events into [`DioramaInput`].
-
 use unbound_engine::prelude::{AppKey, Modifiers, Vec2};
 
 use crate::contracts::DioramaInput;
 
-/// Pure-CPU keyboard mapper for WASD/Arrows, Space (jump), Enter (confirm), R (reset), Esc (pause).
 #[derive(Debug, Default, Clone, Copy)]
 pub struct DioramaInputMapper {
     move_left: bool,
@@ -18,7 +15,6 @@ pub struct DioramaInputMapper {
 }
 
 impl DioramaInputMapper {
-    /// Create a fresh input mapper with all keys released.
     #[must_use]
     pub const fn new() -> Self {
         Self {
@@ -33,7 +29,6 @@ impl DioramaInputMapper {
         }
     }
 
-    /// Process a keyboard press or release event from `unbound-app`.
     pub fn on_key(&mut self, key: AppKey, pressed: bool, _modifiers: Modifiers) {
         match key {
             AppKey::Left | AppKey::Character('a' | 'A') => self.move_left = pressed,
@@ -48,7 +43,6 @@ impl DioramaInputMapper {
         }
     }
 
-    /// Clear all held movement keys (e.g. on pause, focus loss, or phase transition).
     pub fn clear_held_keys(&mut self) {
         self.move_left = false;
         self.move_right = false;
@@ -56,7 +50,6 @@ impl DioramaInputMapper {
         self.move_down = false;
     }
 
-    /// Sample the current frame input and consume all one-shot edge triggers.
     pub fn sample_and_clear_edges(&mut self) -> DioramaInput {
         let x = (i8::from(self.move_right) - i8::from(self.move_left)) as f32;
         let y = (i8::from(self.move_down) - i8::from(self.move_up)) as f32;

@@ -1,8 +1,3 @@
-//! Desktop & headless integrated application controller for `diorama-demo`.
-//!
-//! Wires [`DioramaSimulation`], [`DioramaSceneBatcher`], [`ViewportBridge`],
-//! [`DioramaOverlayBuilder`], and [`DioramaAudioEngine`] into `unbound_app::Application`.
-
 use unbound_engine::gpu::ViewportId;
 use unbound_engine::prelude::{
     AppContext, AppEvent, Application, Dim, DirtyFlags, EventOutcome, RawNodeDesc, ViewBuilder,
@@ -20,57 +15,37 @@ use crate::ui::{
     LocalePreference, save_default_locale_preference, widget_keys,
 };
 
-/// Root container node key.
 pub const NODE_ROOT: u64 = 0x4449_4F52_9000;
-/// 3D viewport node key.
 pub const NODE_VIEWPORT: u64 = 0x4449_4F52_9001;
-/// Overlay root node key.
 pub const NODE_OVERLAY_ROOT: u64 = 0x4449_4F52_9002;
 
-/// Default window width in logical pixels.
 pub const DEFAULT_WINDOW_WIDTH: f32 = 1280.0;
-/// Default window height in logical pixels.
 pub const DEFAULT_WINDOW_HEIGHT: f32 = 720.0;
 
-/// Runtime state hosted by `unbound_app::Application`.
 #[derive(Debug)]
 pub struct DioramaAppState {
-    /// Deterministic pure-CPU diorama puzzle simulation.
     pub simulation: DioramaSimulation,
-    /// Procedural PBR 3D scene batcher and smooth follow camera.
     pub renderer: DioramaSceneBatcher,
-    /// Offscreen 3D viewport host bridge.
     pub bridge: ViewportBridge,
-    /// Screen controller and locale state.
     pub ui_controller: DioramaUiController,
-    /// Keyboard input mapper.
     pub input_mapper: DioramaInputMapper,
-    /// Procedural audio engine (silently degrades on headless/no-audio hosts).
     pub audio: DioramaAudioEngine,
-    /// Latest read-only HUD snapshot.
     pub last_hud: HudSnapshot,
-    /// Latest read-only 3D render snapshot.
     pub last_scene: RenderSceneSnapshot,
-    /// Latest batch geometry stats.
     pub last_batch_stats: BatchStats,
-    /// Fixed steps executed on the most recent frame.
     pub last_steps_executed: u32,
-    /// Current logical viewport size `(width, height)`.
     pub viewport_size: (f32, f32),
-    /// Whether the user requested application exit.
     pub quit_requested: bool,
     window_minimized: bool,
 }
 
 impl DioramaAppState {
-    /// Return the current authoritative game phase.
     #[must_use]
     pub fn phase(&self) -> GamePhase {
         self.simulation.phase()
     }
 }
 
-/// Playable 3D Diorama puzzle application implementing `unbound_app::Application`.
 #[derive(Debug, Clone)]
 pub struct DioramaApp {
     config: DioramaConfig,
@@ -87,7 +62,6 @@ impl Default for DioramaApp {
 }
 
 impl DioramaApp {
-    /// Create a desktop-ready diorama application with auto locale & live audio detection.
     #[must_use]
     pub fn new(config: DioramaConfig) -> Self {
         Self {
@@ -99,7 +73,6 @@ impl DioramaApp {
         }
     }
 
-    /// Create a headless-safe diorama application for automated testing.
     #[must_use]
     pub fn new_headless(config: DioramaConfig) -> Self {
         Self {
@@ -111,7 +84,6 @@ impl DioramaApp {
         }
     }
 
-    /// Override initial locale preference loaded from disk.
     #[must_use]
     pub fn with_locale_preference(mut self, preference: LocalePreference) -> Self {
         self.locale_preference = preference;

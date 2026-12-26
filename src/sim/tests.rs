@@ -1,6 +1,3 @@
-//! Pure-CPU unit tests covering movement, stair climbing, push-box plate puzzle,
-//! moving platform carry, NavMesh patrol, victory flow, and dual-run determinism.
-
 use super::*;
 
 fn run_ticks(sim: &mut DioramaSimulation, ticks: u32, input: DioramaInput) {
@@ -18,7 +15,6 @@ fn hero_moves_and_jumps_with_kcc_physics() {
     let mut sim = DioramaSimulation::new_playing(DioramaConfig::default());
     let start = sim.hero_position();
 
-    // Move north (-Z) for 30 ticks.
     run_ticks(
         &mut sim,
         30,
@@ -33,7 +29,6 @@ fn hero_moves_and_jumps_with_kcc_physics() {
         "hero should move north (-Z), start={start:?}, after={after_move:?}"
     );
 
-    // Jump and observe apex above starting Y.
     let mut max_y = after_move.y;
     for i in 0..45 {
         sim.step_fixed_tick(&DioramaInput {
@@ -56,11 +51,9 @@ fn hero_moves_and_jumps_with_kcc_physics() {
 fn hero_climbs_six_step_staircase_to_terrace() {
     let mut sim =
         DioramaSimulation::new_playing_at(DioramaConfig::default(), Vec3::new(2.4, 0.92, 3.5));
-    // Settle onto ground before climbing.
     run_ticks(&mut sim, 6, DioramaInput::default());
     let start_y = sim.hero_position().y;
 
-    // Walk east (+X) up all 6 steps onto the terrace (Y = 1.50m).
     run_ticks(
         &mut sim,
         90,
@@ -78,7 +71,6 @@ fn hero_climbs_six_step_staircase_to_terrace() {
 
 #[test]
 fn pushing_crate_onto_plate_opens_gate_and_reaches_victory() {
-    // Spawn hero directly behind the 20kg crate at (-3.2, 0.95, 4.3) and push north (-Z).
     let mut sim = DioramaSimulation::new_playing_at(
         DioramaConfig::default(),
         Vec3::new(CRATE_SPAWN.x, 0.95, CRATE_SPAWN.z + 1.1),
@@ -88,7 +80,6 @@ fn pushing_crate_onto_plate_opens_gate_and_reaches_victory() {
     run_ticks(&mut sim, 4, DioramaInput::default());
 
     let crate_start_z = sim.crate_position().z;
-    // Push the crate north until it rests on the pressure plate (stop before overshooting).
     for _ in 0..160 {
         if sim.crate_position().z <= PLATE_POS.z + 0.2 {
             break;
@@ -98,7 +89,6 @@ fn pushing_crate_onto_plate_opens_gate_and_reaches_victory() {
             ..DioramaInput::default()
         });
     }
-    // Let the crate settle on the plate.
     run_ticks(&mut sim, 15, DioramaInput::default());
 
     let crate_after = sim.crate_position();
@@ -117,14 +107,12 @@ fn pushing_crate_onto_plate_opens_gate_and_reaches_victory() {
         "crate on plate should activate pressure plate (crate={crate_after:?}, plate={PLATE_POS:?})"
     );
 
-    // Wait for the kinematic stone gate to lift open while the crate holds the plate.
     run_ticks(&mut sim, 90, DioramaInput::default());
     assert!(
         sim.is_gate_opened(),
         "stone gate should open once plate is held down"
     );
 
-    // Walk east toward gate centerline (X = 0) and then north through the open gate to sanctuary.
     for _ in 0..90 {
         if sim.hero_position().x >= -0.15 {
             break;
@@ -149,7 +137,6 @@ fn pushing_crate_onto_plate_opens_gate_and_reaches_victory() {
         sim.hero_position()
     );
 
-    // Resetting level restores clean initial state.
     sim.apply_action(UiAction::ResetLevel);
     assert_eq!(sim.phase(), GamePhase::Playing);
     assert_eq!(sim.sim_ticks(), 0);
@@ -160,7 +147,6 @@ fn pushing_crate_onto_plate_opens_gate_and_reaches_victory() {
 #[test]
 fn moving_platform_carries_hero_and_nav_guard_patrols() {
     let plat_init_x = deterministic_platform_x(0);
-    // Spawn hero atop the moving platform (top surface Y = 1.50m -> capsule center Y ~ 2.40m).
     let mut sim = DioramaSimulation::new_playing_at(
         DioramaConfig::default(),
         Vec3::new(plat_init_x, 2.40, PLATFORM_Z),

@@ -1,5 +1,3 @@
-//! Declarative multilingual UI overlay, input mapper, and screen controller.
-
 pub mod controller;
 pub mod i18n;
 pub mod input;

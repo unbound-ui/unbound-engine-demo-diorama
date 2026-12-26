@@ -1,5 +1,3 @@
-//! Procedural SFX patch router and silent-degrading audio backend for the diorama demo.
-
 use std::collections::BTreeMap;
 use std::time::{Duration, Instant};
 
@@ -10,38 +8,26 @@ use unbound_engine::audio::synth::{Envelope, ProceduralSynth, SfxPatch, SfxVoice
 
 use crate::contracts::AudioEvent;
 
-/// Logical sound channel grouping.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum SfxChannel {
-    /// Character movement, jumping, and landing.
     Movement,
-    /// Puzzle mechanisms (crate push, pressure plate, stone gate).
     Mechanism,
-    /// Collectibles and victory fanfare.
     Fanfare,
-    /// UI interaction clicks.
     Ui,
 }
 
-/// Routed procedural sound effect descriptor.
 #[derive(Debug, Clone, PartialEq)]
 pub struct RoutedSfx {
-    /// Target logical channel.
     pub channel: SfxChannel,
-    /// Minimum debounce interval in seconds for live playback.
     pub min_interval_secs: f32,
-    /// Voice priority (higher wins under polyphony limits).
     pub priority: u8,
-    /// Procedural synthesis patch.
     pub patch: SfxPatch,
 }
 
-/// Stateless mapper from [`AudioEvent`] to [`RoutedSfx`].
 #[derive(Debug, Default, Clone, Copy)]
 pub struct AudioEventRouter;
 
 impl AudioEventRouter {
-    /// Map a gameplay/UI audio event to its procedural synth patch.
     #[must_use]
     pub fn route(event: AudioEvent) -> RoutedSfx {
         match event {
@@ -255,22 +241,15 @@ impl AudioEventRouter {
     }
 }
 
-/// Recorded cue metadata and optional PCM samples for verification/playback.
 #[derive(Debug, Clone, PartialEq)]
 pub struct SynthesizedCue {
-    /// Source gameplay/UI event.
     pub event: AudioEvent,
-    /// Target logical channel.
     pub channel: SfxChannel,
-    /// Patch identifier.
     pub patch_name: &'static str,
-    /// Applied master/SFX gain.
     pub gain: f32,
-    /// Synthesized mono PCM samples (empty when silently degraded or muted).
     pub pcm_samples: Vec<f32>,
 }
 
-/// Procedural audio backend with automatic headless silent degradation.
 #[derive(Debug)]
 pub struct ProceduralAudioBackend {
     synth: ProceduralSynth,
@@ -288,7 +267,6 @@ impl Default for ProceduralAudioBackend {
 }
 
 impl ProceduralAudioBackend {
-    /// Create a silent headless backend requiring zero audio hardware.
     #[must_use]
     pub fn new_headless_silent() -> Self {
         Self {
@@ -301,7 +279,6 @@ impl ProceduralAudioBackend {
         }
     }
 
-    /// Create a live desktop audio backend; gracefully degrades if no audio device exists.
     #[must_use]
     pub fn new_live_output(fallback_sample_rate_hz: u32) -> Self {
         let output = AudioOutputHandle::try_open_default();
@@ -318,13 +295,11 @@ impl ProceduralAudioBackend {
         }
     }
 
-    /// Return whether silent headless degradation is active.
     #[must_use]
     pub const fn is_silent_degraded(&self) -> bool {
         self.silent_degraded
     }
 
-    /// Return recently routed/synthesized cues.
     #[must_use]
     pub fn rendered_cues(&self) -> &[SynthesizedCue] {
         &self.rendered_cues

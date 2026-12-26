@@ -1,5 +1,3 @@
-//! Declarative `unbound-app` HUD, title, pause, and victory overlays.
-
 use unbound_app::prelude::{
     Align, BadgeDesc, BadgeVariant, ButtonDesc, ButtonSize, ButtonVariant, Dim, DividerDesc,
     Justify, NodeFlags, ProgressDesc, RawNodeDesc, Rect, Token,
@@ -10,30 +8,19 @@ use crate::contracts::{HudSnapshot, UiAction};
 use crate::ui::controller::{DioramaUiController, UiScreen};
 use crate::ui::i18n::{DioramaStrings, locale_preference_display_label};
 
-/// Stable widget keys for clickable buttons and overlay containers.
 pub mod widget_keys {
-    /// Title screen: start game button.
     pub const BTN_START_GAME: u64 = 0x4449_4F52_0001;
-    /// Pause menu: resume button.
     pub const BTN_RESUME_GAME: u64 = 0x4449_4F52_0002;
-    /// HUD / Pause / Victory: reset puzzle button.
     pub const BTN_RESET_LEVEL: u64 = 0x4449_4F52_0003;
-    /// Pause / Victory: return to title button.
     pub const BTN_RETURN_TITLE: u64 = 0x4449_4F52_0004;
-    /// Pause menu: mute toggle button.
     pub const BTN_TOGGLE_MUTE: u64 = 0x4449_4F52_0005;
-    /// Pause menu: quit application button.
     pub const BTN_QUIT_APP: u64 = 0x4449_4F52_0006;
-    /// In-game HUD: pause button.
     pub const BTN_HUD_PAUSE: u64 = 0x4449_4F52_0007;
-    /// Title / Pause: cycle language button.
     pub const BTN_CYCLE_LANGUAGE: u64 = 0x4449_4F52_0008;
 
-    /// Base key for non-interactive layout nodes.
     pub const LAYOUT_BASE: u64 = 0x4449_4F52_1000;
 }
 
-/// Resolve a stable widget key into its corresponding [`UiAction`].
 #[must_use]
 pub const fn resolve_widget_action(widget_key: u64) -> Option<UiAction> {
     match widget_key {
@@ -48,7 +35,6 @@ pub const fn resolve_widget_action(widget_key: u64) -> Option<UiAction> {
     }
 }
 
-/// Format elapsed seconds as `MM:SS`.
 #[must_use]
 pub fn format_mm_ss(secs: f32) -> String {
     let total = if secs.is_finite() && secs > 0.0 {
@@ -61,18 +47,15 @@ pub fn format_mm_ss(secs: f32) -> String {
     format!("{mins:02}:{rem:02}")
 }
 
-/// Declarative overlay builder for the diorama demo.
 #[derive(Debug, Default, Clone, Copy)]
 pub struct DioramaOverlayBuilder;
 
 impl DioramaOverlayBuilder {
-    /// Create a new overlay builder.
     #[must_use]
     pub const fn new() -> Self {
         Self
     }
 
-    /// Build the active screen overlay into `view`.
     pub fn build_for_controller(
         &self,
         controller: &DioramaUiController,
@@ -191,7 +174,6 @@ fn build_active_hud(
 
     view.container(base, root_desc, |v| {
         v.row_between(base + 1, |top| {
-            // Left card: objective, pressure plate & gate status, relic counter.
             let left_desc = RawNodeDesc::container()
                 .column()
                 .width(Dim::px(380.0))
@@ -263,7 +245,6 @@ fn build_active_hud(
                 );
             });
 
-            // Right card: coordinates, elapsed time, reset & pause buttons.
             let right_desc = RawNodeDesc::container()
                 .column()
                 .width(Dim::px(250.0))
@@ -302,7 +283,6 @@ fn build_active_hud(
 
         v.spacer(base + 60);
 
-        // Bottom compact controls hint bar.
         let bar_shell = RawNodeDesc::container()
             .row()
             .width(Dim::percent(100.0))

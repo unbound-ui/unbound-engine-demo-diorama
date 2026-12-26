@@ -1,5 +1,3 @@
-//! `diorama-demo` playable 3D game executable entry point.
-
 use std::path::PathBuf;
 
 use diorama_demo::ui::{DioramaStrings, load_default_locale_preference};

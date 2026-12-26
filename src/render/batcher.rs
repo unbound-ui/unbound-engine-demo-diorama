@@ -1,5 +1,3 @@
-//! Cross-frame buffered procedural PBR scene batcher for the 3D diorama courtyard.
-
 use unbound_3d_core::{Aabb, CameraState, LightingConfig, MeshData, PbrVertex, Submesh};
 use unbound_3d_host::Viewport3DHostController;
 use unbound_engine::render::geometry::{
@@ -13,7 +11,6 @@ use crate::render::materials::{
     MaterialPalette, MaterialSlot, diorama_lighting_config, linear_to_srgb,
 };
 
-/// Reused per-material vertex/index scratch buckets to avoid per-frame allocations.
 #[derive(Debug, Clone)]
 pub struct BatchScratchBuffers {
     vertices: [Vec<PbrVertex>; MaterialSlot::COUNT],
@@ -27,7 +24,6 @@ impl Default for BatchScratchBuffers {
 }
 
 impl BatchScratchBuffers {
-    /// Create empty scratch buffers for all material slots.
     #[must_use]
     pub fn new() -> Self {
         Self {
@@ -36,7 +32,6 @@ impl BatchScratchBuffers {
         }
     }
 
-    /// Clear contents while retaining heap capacity.
     pub fn clear(&mut self) {
         for v in &mut self.vertices {
             v.clear();
@@ -52,18 +47,13 @@ impl BatchScratchBuffers {
     }
 }
 
-/// Summary metrics for one batched frame.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct BatchStats {
-    /// Total merged vertex count.
     pub vertex_count: usize,
-    /// Total merged index count.
     pub index_count: usize,
-    /// Number of emitted submeshes.
     pub submesh_count: usize,
 }
 
-/// Procedural PBR scene batcher synchronized to [`Viewport3DHostController`].
 #[derive(Debug)]
 pub struct DioramaSceneBatcher {
     camera_rig: FollowCameraRig,
@@ -79,7 +69,6 @@ impl Default for DioramaSceneBatcher {
 }
 
 impl DioramaSceneBatcher {
-    /// Create a batcher with diorama courtyard lighting and smooth follow camera.
     #[must_use]
     pub fn new() -> Self {
         let cam_cfg = FollowCameraConfig {
@@ -94,23 +83,19 @@ impl DioramaSceneBatcher {
         }
     }
 
-    /// Access the camera rig mutably (for snap-to on reset/start).
     pub fn camera_rig_mut(&mut self) -> &mut FollowCameraRig {
         &mut self.camera_rig
     }
 
-    /// Update follow camera interpolation for this frame.
     pub fn prepare_frame(&mut self, scene: &RenderSceneSnapshot, dt: f32) {
         self.camera_rig.update(scene.camera_target, dt);
     }
 
-    /// Return the current 3D camera state.
     #[must_use]
     pub fn camera_state(&self) -> CameraState {
         self.camera_rig.camera_state()
     }
 
-    /// Build batched courtyard geometry and push camera, lighting, and mesh to the host.
     pub fn sync_to_host_buffered(
         &mut self,
         host: &Viewport3DHostController,
@@ -129,7 +114,6 @@ impl DioramaSceneBatcher {
         stats
     }
 
-    /// Populate `out` with merged submeshes for the given scene snapshot.
     pub fn build_mesh_into(
         &mut self,
         scene: &RenderSceneSnapshot,
@@ -218,21 +202,17 @@ impl DioramaSceneBatcher {
 
         let (v, i) = self.scratch.bucket(MaterialSlot::StoneArchitecture);
 
-        // Perimeter walls.
         append_oriented_box(v, i, [0.0, 1.4, 10.5], [12.4, 1.4, 0.4], 0.0, dark_stone);
         append_oriented_box(v, i, [0.0, 1.8, -12.0], [12.4, 1.8, 0.4], 0.0, dark_stone);
         append_oriented_box(v, i, [-12.0, 1.6, -0.75], [0.4, 1.6, 11.6], 0.0, dark_stone);
         append_oriented_box(v, i, [12.0, 1.6, -0.75], [0.4, 1.6, 11.6], 0.0, dark_stone);
 
-        // Partition walls flanking the central stone gate.
         append_oriented_box(v, i, [-7.0, 1.8, -4.5], [5.0, 1.8, 0.45], 0.0, stone);
         append_oriented_box(v, i, [7.0, 1.8, -4.5], [5.0, 1.8, 0.45], 0.0, stone);
-        // Gate lintel archway above the opening.
         append_oriented_box(v, i, [0.0, 3.65, -4.5], [2.45, 0.38, 0.55], 0.0, warm_stone);
         append_oriented_box(v, i, [-2.2, 1.9, -4.5], [0.35, 1.9, 0.58], 0.0, warm_stone);
         append_oriented_box(v, i, [2.2, 1.9, -4.5], [0.35, 1.9, 0.58], 0.0, warm_stone);
 
-        // Central courtyard pillar with plinth and capital.
         emit_static_block(v, i, scene.pillar_block, stone);
         append_oriented_box(
             v,
@@ -259,7 +239,6 @@ impl DioramaSceneBatcher {
             warm_stone,
         );
 
-        // 6-step eastern staircase & upper terrace.
         for (idx, step) in scene.stair_steps.iter().enumerate() {
             let tint = if idx % 2 == 0 { warm_stone } else { stone };
             emit_static_block(v, i, *step, tint);
@@ -275,7 +254,6 @@ impl DioramaSceneBatcher {
 
         let (v, i) = self.scratch.bucket(MaterialSlot::MetallicAccent);
         append_oriented_box(v, i, [p.x, p.y, p.z], [h.x, h.y, h.z], 0.0, deck_color);
-        // Perimeter rail trim on top edge.
         append_oriented_box(
             v,
             i,
@@ -351,7 +329,6 @@ impl DioramaSceneBatcher {
             append_oriented_box(v, i, [g.x, g.y, g.z], [h.x, h.y, h.z], 0.0, gate_stone);
         }
 
-        // Emissive rune bar across gate face indicating locked vs open.
         let slot = if scene.gate_open_ratio >= 0.85 {
             MaterialSlot::ActiveGlow
         } else {
@@ -388,7 +365,6 @@ impl DioramaSceneBatcher {
         {
             let (v, i) = self.scratch.bucket(MaterialSlot::WoodenCrate);
             append_oriented_box(v, i, [c.x, c.y, c.z], [0.44, 0.44, 0.44], 0.0, wood_main);
-            // Cross ribs for visual weight readability.
             append_oriented_box(v, i, [c.x, c.y, c.z], [0.47, 0.10, 0.47], 0.0, wood_trim);
             append_oriented_box(v, i, [c.x, c.y, c.z], [0.10, 0.47, 0.47], 0.0, wood_trim);
         }
@@ -470,16 +446,12 @@ impl DioramaSceneBatcher {
 
         {
             let (v, i) = self.scratch.bucket(MaterialSlot::OpaqueCharacter);
-            // Legs / boots base (`hero_pos` is capsule center, bottom ~ p.y - 0.85).
             append_oriented_box(v, i, [p.x, p.y - 0.62, p.z], [0.24, 0.22, 0.22], yaw, boots);
-            // Torso tunic.
             append_oriented_box(v, i, [p.x, p.y - 0.08, p.z], [0.30, 0.36, 0.24], yaw, cloak);
-            // Head & visor.
             append_oriented_box(v, i, [p.x, p.y + 0.48, p.z], [0.22, 0.22, 0.22], yaw, tunic);
             append_pyramid(v, i, [p.x, p.y + 0.68, p.z], 0.24, 0.24, yaw, helm);
         }
 
-        // Hand-held glowing lantern at BoneSocket-equivalent offset.
         let lp = scene.lantern_pos;
         let lantern_col = linear_to_srgb([1.0, 0.82, 0.35]);
         let (v, i) = self.scratch.bucket(MaterialSlot::RelicGoldGlow);

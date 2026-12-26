@@ -1,5 +1,3 @@
-//! 7-locale static string catalog and language display helper for the diorama demo.
-
 use unbound_i18n::Locale;
 
 pub use unbound_engine::ui::{
@@ -8,7 +6,6 @@ pub use unbound_engine::ui::{
 
 include!(concat!(env!("OUT_DIR"), "/diorama_strings.rs"));
 
-/// Format the display label for the current locale preference.
 #[must_use]
 pub fn locale_preference_display_label(
     preference: LocalePreference,

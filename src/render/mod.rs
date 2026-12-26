@@ -1,5 +1,3 @@
-//! Procedural 3D PBR scene batching, high-contrast material palette, and camera rig.
-
 pub mod batcher;
 pub mod materials;
 

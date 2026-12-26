@@ -1,5 +1,3 @@
-//! `diorama-demo`: Playable 3D Diorama puzzle & platformer showcase powered by Unbound Engine.
-
 pub mod app;
 pub mod audio;
 pub mod contracts;
