@@ -1,57 +1,41 @@
+# 【按需手动 CI】已停用 push / pull_request / merge_group 自动触发：日常迭代验证统一走跨平台云端热机池（`live-desktop.yml` / `devbox`）+ 轻量 `gate.yml`。本工作流保持启用状态，供 Agent 与开发者按需通过 `gh workflow run ci.yml` 发起全量或定向兜底验证。
 name: Rust 工作区 CI
 
+# 薄调用壳：将声明式测试分区、双层缓存与定向调试重跑委托给上游可复用工作流统一维护。
 on:
-  pull_request:
-    types: [opened, synchronize, reopened, ready_for_review]
-  push:
-    branches: [main]
   workflow_dispatch:
+    inputs:
+      jobs:
+        description: "定向重跑的作业或测试分区名（逗号分隔，留空按默认变更计划运行）"
+        required: false
+        type: string
+        default: ""
+      test_filter:
+        description: "透传给 cargo nextest run -E 的测试过滤表达式（非空时跳过 clippy 与 doctest）"
+        required: false
+        type: string
+        default: ""
+      partition_timeouts:
+        description: "分区作业超时覆盖（`分区名=分钟` 逗号列表；未点名的分区回落模板默认 15 分钟）"
+        required: false
+        type: string
+        default: ""
 
+# 定向调试重跑使用独立并发组，避免打断正在进行的全量手动 CI。
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  group: ${{ (inputs.jobs != '' || inputs.test_filter != '') && format('{0}-adhoc-{1}', github.workflow, github.run_id) || format('{0}-{1}', github.workflow, github.ref) }}
+  cancel-in-progress: ${{ inputs.jobs == '' && inputs.test_filter == '' }}
 
 permissions:
   contents: read
 
 jobs:
   rust-ci:
-    name: Rust 格式、静态检查与单元测试
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - name: 检出代码仓库
-        uses: actions/checkout@v7
-
-      - name: 安装 Linux 图形与音频构建依赖
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends \
-            pkg-config \
-            libasound2-dev \
-            libxkbcommon-dev \
-            libwayland-dev \
-            libx11-dev \
-            libxi-dev \
-            libxcursor-dev \
-            libxrandr-dev \
-            libvulkan-dev
-
-      - name: 安装 Rust nightly 工具链
-        uses: dtolnay/rust-toolchain@nightly
-        with:
-          components: rustfmt, clippy
-
-      - name: 复用 Rust 编译缓存
-        uses: Swatinem/rust-cache@v2
-        with:
-          shared-key: unbound-engine-demo-diorama-ci-linux
-
-      - name: 检查代码格式
-        run: cargo fmt --all -- --check
-
-      - name: 运行 Clippy 静态检查
-        run: cargo clippy --all-targets -- -D warnings
-
-      - name: 运行全部单元测试
-        run: cargo test --all-targets
+    uses: pengjiaxusz/pengj-templates/.github/workflows/rust-ci-reusable.yml@main
+    with:
+      project_slug: unbound-engine-demo-diorama
+      rust_toolchain: ""
+      submodules: false
+      jobs: ${{ inputs.jobs || '' }}
+      test_filter: ${{ inputs.test_filter || '' }}
+      partition_timeouts: ${{ inputs.partition_timeouts || '' }}
