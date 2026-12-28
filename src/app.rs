@@ -1,3 +1,6 @@
+use serde_json::{Value, json};
+use unbound_app::capability::{CapabilityError, CapabilityResult, InvocationContext};
+use unbound_app::{AppVersionInfo, CapabilityRegistrar, GracefulExitDecision};
 use unbound_engine::gpu::ViewportId;
 use unbound_engine::prelude::{
     AppContext, AppEvent, Application, Dim, DirtyFlags, EventOutcome, RawNodeDesc, ViewBuilder,
@@ -6,7 +9,12 @@ use unbound_engine::prelude::{
 
 use crate::audio::{DioramaAudioEngine, auto_detect_procedural_audio, headless_procedural_audio};
 use crate::contracts::{
-    AudioEvent, DioramaInput, GamePhase, HudSnapshot, RenderSceneSnapshot, UiAction,
+    AudioEvent, DioramaInput, GamePhase, HudSnapshot, RenderSceneSnapshot, SimulationStepOutput,
+    UiAction,
+};
+use crate::control_plane::{
+    DioramaDebugCapabilityProvider, DioramaTimeMachine, diorama_app_version_info,
+    dispatch_debug_capability, phase_as_str,
 };
 use crate::render::{BatchStats, DioramaSceneBatcher};
 use crate::sim::{DioramaConfig, DioramaSimulation};
@@ -36,6 +44,7 @@ pub struct DioramaAppState {
     pub last_steps_executed: u32,
     pub viewport_size: (f32, f32),
     pub quit_requested: bool,
+    pub time_machine: DioramaTimeMachine,
     window_minimized: bool,
 }
 
@@ -53,6 +62,7 @@ pub struct DioramaApp {
     force_headless_audio: bool,
     locale_preference: LocalePreference,
     persist_preferences: bool,
+    debug_capabilities_enabled: bool,
 }
 
 impl Default for DioramaApp {
@@ -70,6 +80,7 @@ impl DioramaApp {
             force_headless_audio: false,
             locale_preference: LocalePreference::Auto,
             persist_preferences: true,
+            debug_capabilities_enabled: false,
         }
     }
 
@@ -81,6 +92,7 @@ impl DioramaApp {
             force_headless_audio: true,
             locale_preference: LocalePreference::Auto,
             persist_preferences: false,
+            debug_capabilities_enabled: false,
         }
     }
 
@@ -88,6 +100,81 @@ impl DioramaApp {
     pub fn with_locale_preference(mut self, preference: LocalePreference) -> Self {
         self.locale_preference = preference;
         self
+    }
+
+    #[must_use]
+    pub const fn with_debug_capabilities(mut self, enabled: bool) -> Self {
+        self.debug_capabilities_enabled = enabled;
+        self
+    }
+
+    #[must_use]
+    pub const fn debug_capabilities_enabled(&self) -> bool {
+        self.debug_capabilities_enabled
+    }
+
+    #[must_use]
+    pub fn build_version_info(&self) -> AppVersionInfo {
+        diorama_app_version_info()
+    }
+
+    #[must_use]
+    pub fn build_health_custom(&self, state: &DioramaAppState) -> Option<Value> {
+        let hud = state.simulation.hud_snapshot();
+        Some(json!({
+            "phase": phase_as_str(hud.phase),
+            "simTicks": hud.sim_ticks,
+            "debugCapabilitiesEnabled": self.debug_capabilities_enabled,
+            "quitRequested": state.quit_requested,
+        }))
+    }
+
+    pub fn handle_graceful_exit_on_state(
+        &self,
+        state: &mut DioramaAppState,
+        ctx: &mut AppContext,
+    ) -> GracefulExitDecision {
+        state.quit_requested = true;
+        ctx.exit_app();
+        GracefulExitDecision::Allow
+    }
+
+    pub fn dispatch_capability_on_state(
+        &self,
+        state: &mut DioramaAppState,
+        method: &str,
+        params: Value,
+        _ctx: &InvocationContext,
+        app_ctx: &mut AppContext,
+    ) -> CapabilityResult {
+        if !self.debug_capabilities_enabled {
+            return Err(CapabilityError::not_found(
+                format!(
+                    "capability `{method}` is disabled unless --enable-debug-capabilities or --dev-ctl is passed"
+                ),
+                Some(method.to_owned()),
+            ));
+        }
+        dispatch_debug_capability(state, method, params, app_ctx)
+    }
+
+    pub(crate) fn apply_ui_action_public(
+        state: &mut DioramaAppState,
+        action: UiAction,
+        ctx: &mut AppContext,
+    ) {
+        Self::apply_ui_action(state, action, ctx);
+    }
+
+    pub(crate) fn sync_snapshot_public(
+        state: &mut DioramaAppState,
+        output: SimulationStepOutput,
+        dt: f32,
+        snap_camera: bool,
+    ) {
+        state.last_steps_executed = output.steps_executed;
+        Self::route_audio_events(state, &output.audio_events);
+        Self::sync_ui_and_render(state, output.scene, output.hud, dt, snap_camera);
     }
 
     fn sync_audio_mixer(state: &mut DioramaAppState) {
@@ -264,6 +351,7 @@ impl Application for DioramaApp {
             last_steps_executed: 0,
             viewport_size: (DEFAULT_WINDOW_WIDTH, DEFAULT_WINDOW_HEIGHT),
             quit_requested: false,
+            time_machine: DioramaTimeMachine::new(self.config),
             window_minimized: false,
         }
     }
@@ -381,5 +469,38 @@ impl Application for DioramaApp {
                 });
             });
         });
+    }
+
+    fn register_capabilities(&self, registrar: &mut CapabilityRegistrar) {
+        if self.debug_capabilities_enabled {
+            registrar.register_provider(DioramaDebugCapabilityProvider);
+        }
+    }
+
+    fn on_capability(
+        &mut self,
+        state: &mut Self::State,
+        method: &str,
+        params: Value,
+        ctx: &InvocationContext,
+        app_ctx: &mut AppContext,
+    ) -> CapabilityResult {
+        self.dispatch_capability_on_state(state, method, params, ctx, app_ctx)
+    }
+
+    fn on_graceful_exit(
+        &mut self,
+        state: &mut Self::State,
+        ctx: &mut AppContext,
+    ) -> GracefulExitDecision {
+        self.handle_graceful_exit_on_state(state, ctx)
+    }
+
+    fn on_health_check(&self, state: &Self::State, _ctx: &AppContext) -> Option<Value> {
+        self.build_health_custom(state)
+    }
+
+    fn app_version_info(&self) -> Option<AppVersionInfo> {
+        Some(self.build_version_info())
     }
 }
